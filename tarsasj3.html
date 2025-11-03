@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fogalomtár Társasjáték</title>
+    <style>
+        /* --- ALAP STÍLUSOK (LAPTOP NÉZET) --- */
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f8ff;
+            padding: 20px;
+            transition: all 0.5s ease;
+        }
+
+        #mode-toggle {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            padding: 10px;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            z-index: 20;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        #board {
+            display: flex;
+            flex-wrap: wrap;
+            width: 800px; /* Laptop szélesség */
+            margin-bottom: 20px;
+            background-color: #fff;
+            border: 5px solid #32cd32;
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transition: width 0.5s ease;
+        }
+
+        .field {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background-color: #add8e6;
+            margin: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+            color: #333;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            position: relative;
+            transition: transform 0.3s ease-in-out;
+        }
+
+        .field:nth-child(3n+1) { background-color: #90ee90; }
+        .field:nth-child(3n+2) { background-color: #ffb6c1; }
+
+        .player {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background-color: #ff4500;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        .current-field {
+            border: 3px solid #ff4500;
+            transform: scale(1.1);
+        }
+        
+        #quiz-container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            width: 600px; /* Laptop szélesség */
+            text-align: center;
+            transition: width 0.5s ease;
+        }
+
+        /* --- OKOSTELEFON NÉZET STÍLUSOK --- */
+        .mobile-mode #board {
+            width: 350px; /* Keskenyebb tábla */
+            justify-content: space-around; /* Jobb elosztás */
+        }
+        
+        .mobile-mode #quiz-container {
+            width: 320px; /* Keskenyebb kvíz konténer */
+        }
+
+        .mobile-mode .field {
+            width: 60px; /* Kisebb körök */
+            height: 60px;
+            font-size: 1em;
+            margin: 3px;
+        }
+
+        /* A játékos méretének arányosítása */
+        .mobile-mode .player {
+            width: 20px;
+            height: 20px;
+        }
+
+
+        /* --- EGYÉB STÍLUSOK --- */
+        #question-area {
+            display: none;
+        }
+
+        #question-text {
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            min-height: 50px;
+        }
+
+        .answer-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 1em;
+            cursor: pointer;
+            background-color: #4682b4;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+        }
+
+        .answer-btn:hover:not(:disabled) {
+            background-color: #5f9ea0;
+        }
+
+        #feedback {
+            margin-top: 15px;
+            font-weight: bold;
+            min-height: 25px;
+        }
+
+        #win-message {
+            font-size: 2em;
+            color: #32cd32;
+            font-weight: bold;
+            margin-top: 20px;
+            display: none;
+        }
+
+    </style>
+</head>
+<body>
+    
+    <button id="mode-toggle" onclick="toggleDisplayMode()">💻 Laptop nézet</button>
+
+    <h1>🧠 Fogalomtár Társasjáték</h1>
+
+    <div id="board">
+        </div>
+
+    <div id="quiz-container">
+        <button class="answer-btn" id="start-turn-btn" onclick="startTurn()">Kezdődik! / Következő kérdés</button>
+        
+        <div id="question-area">
+            <h2>Kérdés</h2>
+            <div id="question-text"></div>
+            <div id="answers">
+                <button class="answer-btn" onclick="checkAnswer(this)" id="btn0"></button>
+                <button class="answer-btn" onclick="checkAnswer(this)" id="btn1"></button>
+                <button class="answer-btn" onclick="checkAnswer(this)" id="btn2"></button>
+            </div>
+            <div id="feedback"></div>
+        </div>
+        
+        <div id="win-message">🥳 Gratulálunk! Elérted a célt! 🏆</div>
+    </div>
+
+    <script>
+        // --- 1. Adatok feldolgozása ---
+        const rawData = [
+            ["liberalizmus", "A szabadság eszméje. Főbb jellemzői: sajtószabadság, jobbágyfelszabadítás, törvény előtti egyenlőség."],
+            ["nacionalizmus", "A nemzet eszméje. Követői szerint egy nemzet minden tagjának egy államban kell élnie."],
+            ["országgyűlés (parlament)", "A törvényhozó hatalom."],
+            ["bíróságok", "Igazságszolgáltató hatalom."],
+            ["kormány", "Végrehajtó hatalom, élén a miniszterelnök (vagy a kormányfő, kancellár) áll."],
+            ["cenzúra", "A nyilvánosság ellenőrzése valamilyen hatalom által. (Más értelemben ez a sajtószabadság korlátozásának eszköze."],
+            ["gyár", "Gépekkel és bérmunkásokkal dolgozó üzem. Tulajdonosa a tőkés. A termelés célja: profit (haszon)."],
+            ["Viktória", "Brit királynő, uralkodása idejét viktoriánus kornak is nevezték."],
+            ["III. Napóleon", "Francia köztársasági elnök, majd császár. Uralmát nagyhatalmi politika jellemezte."],
+            ["gyarmat", "Távoli, elfoglalt és alávetett terület."],
+            ["gyarmatbirodalom", "Egy állam gyarmati területeinek összessége."],
+            ["Párizs", "Franciaország fővárosa."],
+            ["London", "Nagy-Britannia fővárosa."],
+        ];
+
+        const concepts = rawData.map(item => item[0]);
+        const questionData = rawData.map(item => ({
+            concept: item[0],
+            definition: item[1]
+        }));
+
+        // --- 2. Játék állapot ---
+        let currentPlayerPosition = 0;
+        const boardSize = 30;
+        let currentCorrectAnswer = null;
+
+        // --- 3. Játéktábla inicializálása ---
+        const boardElement = document.getElementById('board');
+        const playerElement = document.createElement('div');
+        playerElement.className = 'player';
+        const startTurnButton = document.getElementById('start-turn-btn');
+
+        function createBoard() {
+            for (let i = 1; i <= boardSize; i++) {
+                const field = document.createElement('div');
+                field.className = 'field';
+                field.id = `field-${i}`;
+                field.textContent = i;
+                boardElement.appendChild(field);
+            }
+            movePlayer(0, true);
+        }
+
+        // --- 4. Karakter mozgatása ---
+        function movePlayer(newPosition, isInitial = false) {
+            currentPlayerPosition = Math.max(0, newPosition);
+            
+            if (currentPlayerPosition >= boardSize) {
+                currentPlayerPosition = boardSize;
+                document.getElementById('win-message').style.display = 'block';
+                document.getElementById('question-area').style.display = 'none';
+                startTurnButton.style.display = 'none';
+                return;
+            }
+
+            if (currentPlayerPosition === 0) {
+                playerElement.style.opacity = '0';
+            } else {
+                playerElement.style.opacity = '1';
+                const currentField = document.getElementById(`field-${currentPlayerPosition}`);
+                currentField.appendChild(playerElement);
+
+                document.querySelectorAll('.field').forEach(f => f.classList.remove('current-field'));
+                currentField.classList.add('current-field');
+            }
+            
+            startTurnButton.disabled = false;
+            startTurnButton.textContent = "Következő kérdés";
+        }
+        
+        // --- 5. Kérdés generálása (ugyanaz a logika) ---
+        function generateQuiz() {
+            const questionIndex = Math.floor(Math.random() * questionData.length);
+            const questionItem = questionData[questionIndex];
+
+            const question = `Melyik fogalomra illik az alábbi leírás: "**${questionItem.definition}**"`;
+            const correctAnswer = questionItem.concept;
+            currentCorrectAnswer = correctAnswer;
+
+            const wrongConcepts = concepts.filter(c => c !== correctAnswer);
+            let incorrectAnswers = [];
+            while (incorrectAnswers.length < 2) {
+                const randIndex = Math.floor(Math.random() * wrongConcepts.length);
+                const wrongAnswer = wrongConcepts[randIndex];
+                if (!incorrectAnswers.includes(wrongAnswer)) {
+                    incorrectAnswers.push(wrongAnswer);
+                }
+            }
+
+            const allAnswers = [correctAnswer, ...incorrectAnswers];
+            allAnswers.sort(() => Math.random() - 0.5);
+
+            document.getElementById('question-text').textContent = question;
+            document.getElementById('feedback').textContent = '';
+
+            allAnswers.forEach((answer, index) => {
+                const btn = document.getElementById(`btn${index}`);
+                btn.textContent = answer;
+                btn.disabled = false;
+                btn.style.backgroundColor = '#4682b4';
+            });
+            
+            document.getElementById('question-area').style.display = 'block';
+        }
+
+        // --- 6. Kör (forduló) indítása ---
+        function startTurn() {
+            startTurnButton.disabled = true;
+            document.getElementById('feedback').textContent = "Válassz egy választ!";
+            generateQuiz();
+        }
+
+        // --- 7. Válasz ellenőrzése ---
+        function checkAnswer(button) {
+            startTurnButton.disabled = true;
+
+            const selectedAnswer = button.textContent;
+            
+            document.querySelectorAll('.answer-btn').forEach(btn => btn.disabled = true);
+
+            if (selectedAnswer === currentCorrectAnswer) {
+                document.getElementById('feedback').textContent = "✅ Helyes válasz! Lépj 3-at előre!";
+                button.style.backgroundColor = '#32cd32';
+                setTimeout(() => {
+                    movePlayer(currentPlayerPosition + 3);
+                    document.getElementById('question-area').style.display = 'none';
+                }, 1500);
+            } else {
+                document.getElementById('feedback').textContent = `❌ Helytelen válasz. A helyes válasz: ${currentCorrectAnswer}. Lépj 1-et hátra!`;
+                button.style.backgroundColor = '#ff4500';
+                
+                document.querySelectorAll('.answer-btn').forEach(btn => {
+                    if (btn.textContent === currentCorrectAnswer) {
+                        btn.style.backgroundColor = '#32cd32';
+                    }
+                });
+                
+                const newPosition = Math.max(1, currentPlayerPosition - 1);
+                setTimeout(() => {
+                    movePlayer(newPosition);
+                    document.getElementById('question-area').style.display = 'none';
+                }, 1500);
+            }
+        }
+        
+        // --- 8. Nézetmód váltása ---
+        function toggleDisplayMode() {
+            const body = document.body;
+            const toggleButton = document.getElementById('mode-toggle');
+            
+            if (body.classList.contains('mobile-mode')) {
+                // Váltás Laptop módra
+                body.classList.remove('mobile-mode');
+                toggleButton.innerHTML = '💻 Laptop nézet';
+                toggleButton.style.backgroundColor = '#4CAF50';
+            } else {
+                // Váltás Mobil módra
+                body.classList.add('mobile-mode');
+                toggleButton.innerHTML = '📱 Mobil nézet';
+                toggleButton.style.backgroundColor = '#2196F3';
+            }
+        }
+
+
+        // --- Kezdés ---
+        createBoard();
+        document.getElementById('question-area').style.display = 'none';
+        startTurnButton.textContent = "Kezdődik!";
+        startTurnButton.disabled = false;
+    </script>
+
+</body>
+</html>
